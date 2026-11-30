@@ -26,13 +26,13 @@
         "available": true,
         "constants": {
             "CS": 3.157,
-            "CFI": 2.8154448570948407,
-            "Ch": 0.6508591677691631,
-            "CP0": 0.19454489296832422,
-            "CL": 1.0677703604344901,
-            "CV": 0.5596061585154612
+            "CFI": 2.464,
+            "Ch": 0.554,
+            "CP0": 0.292,
+            "CL": 1.163,
+            "CV": 0.56
         },
-        "source": "Billet & Schultes (1999) (hydraulics); This work (fitted) (mass transfer); CFI, Ch, CP0, CL, CV refit on MP_250Y_M.csv (2026-11-27)"
+        "source": "Billet & Schultes (1999) (hydraulics); This work (fitted) (mass transfer)"
     },
     "predictiveModel": {
         "available": true,

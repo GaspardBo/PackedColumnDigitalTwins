@@ -1,6 +1,6 @@
-# train.py input format (proposal, 27 Nov 2026)
+# train.py input format
 
-A proposal to agree with Gaspard: ideally the DLL can export a user's logged plant data in exactly this layout. Example: `examples/user_data_example.csv` (Wang 2015 data for Super-Ring #0.7).
+The layout of measured data that `train.py` reads: the library's training data (`training_data/`) and a user's logged plant data. The DLL takes stream properties from its CAPE-OPEN property package, so data it exports can fill the property columns from there. Example: `examples/user_data_example.csv` (Wang 2015 data for Super-Ring #0.7).
 
 One CSV, one row per measured operating point. Leave a cell empty where nothing was measured. Units are SI except the liquid load.
 
@@ -28,6 +28,5 @@ One CSV, one row per measured operating point. Leave a cell empty where nothing 
 - Mass transfer uses only rows at or below the Level 1 loading point; Level 2 needs at least 4 such rows per side.
 - Errors printed at the end are on the training rows. A proper held-out test is in the research notebooks, not in train.py.
 
-## Questions for Gaspard
-1. Can the DLL, or Aspen and COFE through it, export logged points in this layout, with the stream properties filled in?
-2. Is k_L·a and k_G·a what a plant user will have, or HETP? HETP needs the equilibrium as well and would be a different input (not supported yet).
+## Not supported yet
+HETP as a measurement. A plant may log HETP rather than k_L·a and k_G·a; turning HETP into the two k·a values needs the vapour–liquid equilibrium as well, so it would be a different input.

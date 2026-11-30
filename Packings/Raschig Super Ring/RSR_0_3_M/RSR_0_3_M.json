@@ -26,13 +26,13 @@
         "available": true,
         "constants": {
             "CS": 3.56,
-            "CFI": 2.603945418222367,
-            "Ch": 1.1366383841156624,
-            "CP0": 0.5445251353661658,
-            "CL": 1.4192999996789128,
-            "CV": 1.1516490136896604
+            "CFI": 2.34,
+            "Ch": 0.75,
+            "CP0": 0.76,
+            "CL": 1.5,
+            "CV": 0.45
         },
-        "source": "Billet & Schultes (1999); CFI, Ch, CP0, CL, CV refit on RSR_0_3_M.csv (2026-11-27)"
+        "source": "Billet & Schultes (1999)"
     },
     "predictiveModel": {
         "available": true,

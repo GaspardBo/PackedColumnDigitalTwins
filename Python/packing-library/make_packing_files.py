@@ -24,7 +24,8 @@
 #   packing_id   library id, e.g. RSR_0_7_M
 #   data_file    data csv, relative to the manifest's folder
 #   dc_m         column diameter of the measurements, m
-# training uses train.py: the Billet-Schultes constants the data supports are refit (C_P0, C_h, C_Fl from
+# training uses train.py. a packing whose constants include published ones (BS1999, B1995, Rejl2015) keeps them
+# and its level 2 models correct them. otherwise the Billet-Schultes constants the data supports are refit (C_P0, C_h, C_Fl from
 # hydraulic data, C_L, C_V from mass-transfer data; C_S is never fitted) and written to the packing file, with
 # the refit noted in billetSchultes.source; the level 2 models are trained on top of those refit constants.
 # a packing without C_S cannot be trained.
@@ -315,9 +316,15 @@ def read_manifest(path):
 
 
 def train_packing(pk_train, data_file, dc, folder, pid):
-    """Refit the constants and train level 2 (train.py). Returns (trained packing dict, onnx files, report)."""
+    """Train level 2 (train.py) and, unless the packing has published constants, refit the constants first.
+    Returns (trained packing dict, onnx files, report)."""
     import train  # imports scikit-learn and onnx only when there is something to train
-    pk, report = train.train(pk_train, pd.read_csv(data_file), dc, keep_constants=False,
+    # published constants (Billet and Schultes, Billet, Rejl) stay in the library; level 2 corrects them.
+    # packings with only our fits are refit on their training data
+    keep = any(v is not None and v.get('status') == 'published' for v in pk_train['constants'].values())
+    if keep:
+        print(f'  {pid}: published constants kept; level 2 trained on top of them')
+    pk, report = train.train(pk_train, pd.read_csv(data_file), dc, keep_constants=keep,
                              data_file=os.path.relpath(data_file, HERE), log=lambda m: print(f'  {pid}: {m}'))
     files = train.write_onnx(pk['level2'], folder, pid, pid)
     return pk, files, report

@@ -26,19 +26,21 @@
         "available": true,
         "constants": {
             "CS": 3.89,
-            "CFI": 3.3893497955860488,
-            "Ch": 0.8043782791309445,
-            "CP0": 0.20666360781593496,
-            "CL": 1.6069912627857565,
-            "CV": 0.6560838599581545
+            "CFI": 2.67,
+            "Ch": 0.941,
+            "CP0": 0.26,
+            "CL": 1.446,
+            "CV": 1.023
         },
-        "source": "Rejl et al. (2015); CFI, Ch, CP0, CL, CV refit on RSP_250Y_M.csv (2026-11-27)"
+        "source": "Rejl et al. (2015)"
     },
     "predictiveModel": {
         "available": true,
         "models": {
             "dp": "Raschig Super Pak/RSP_250Y_M/RSP_250Y_M_dp.onnx",
-            "holdup": "Raschig Super Pak/RSP_250Y_M/RSP_250Y_M_holdup.onnx"
+            "holdup": "Raschig Super Pak/RSP_250Y_M/RSP_250Y_M_holdup.onnx",
+            "kLa": "Raschig Super Pak/RSP_250Y_M/RSP_250Y_M_kLa.onnx",
+            "kGa": "Raschig Super Pak/RSP_250Y_M/RSP_250Y_M_kGa.onnx"
         }
     }
 }
