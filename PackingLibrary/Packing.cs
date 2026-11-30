@@ -1,8 +1,12 @@
 ﻿#nullable enable
+using Microsoft.ML.OnnxRuntime;
+using Microsoft.ML.OnnxRuntime.Tensors;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text.Json.Serialization;
+
 
 namespace PackingLibrary
 {
@@ -10,15 +14,22 @@ namespace PackingLibrary
     /// One packing, as stored in its own JSON file (e.g. RSR_1_M/RSR_1_M.json).
     /// Property names are mapped explicitly so the C# naming style can differ from the JSON.
     /// </summary>
+
     public sealed class Packing
     {
-        private static readonly PackingIdentity packingIdentity = new PackingIdentity();
+
+        // Actual loaded ONNX models, indexed by predicted property.
+        private readonly Dictionary<string, PredictiveModel> _predictiveModels =
+            new Dictionary<string, PredictiveModel>(
+                StringComparer.OrdinalIgnoreCase);
+
 
         [JsonPropertyName("id")]
         public string Id { get; set; } = string.Empty;
 
         [JsonPropertyName("identity")]
-        public PackingIdentity Identity { get; set; } = packingIdentity;
+        public PackingIdentity Identity { get; set; } =
+            new PackingIdentity();
 
         [JsonPropertyName("physicalProperties")]
         public PhysicalProperties PhysicalProperties { get; set; } = new PhysicalProperties();
@@ -26,42 +37,132 @@ namespace PackingLibrary
         [JsonPropertyName("billetSchultes")]
         public BilletSchultesData BilletSchultes { get; set; } = new BilletSchultesData();
 
+        // JSON configuration: contains availability and model file paths.
         [JsonPropertyName("predictiveModel")]
-        public PredictiveModelInfo PredictiveModel { get; set; } = new PredictiveModelInfo();
+        public PredictiveModelInfo PredictiveModel { get; set; } =
+            new PredictiveModelInfo();
 
-        /// <summary>Full path of the JSON file this packing was loaded from (set by <see cref="PackingManager"/>).</summary>
+        // Runtime models: these are never serialized to JSON.
+        [JsonIgnore]
+        private IReadOnlyDictionary<string, PredictiveModel> PredictiveModels =>
+            _predictiveModels;
+
         [JsonIgnore]
         public string? SourceFile { get; internal set; }
 
-        // ---- Convenience accessors -------------------------------------------------
+        // Convenience accessors
 
-        [JsonIgnore] public string Name => Identity.Name;
-        [JsonIgnore] public string FamilyId => Identity.Family;
-        [JsonIgnore] public string Material => Identity.Material;
+        [JsonIgnore]
+        public string Name => Identity.Name;
 
-        /// <summary>Specific surface area a, m2/m3.</summary>
-        [JsonIgnore] public double SpecificSurfaceArea => PhysicalProperties.SpecificSurfaceArea.Value;
+        [JsonIgnore]
+        public string FamilyId => Identity.Family;
 
-        /// <summary>Void fraction epsilon, m3/m3.</summary>
-        [JsonIgnore] public double VoidFraction => PhysicalProperties.VoidFraction.Value;
+        [JsonIgnore]
+        public string Material => Identity.Material;
 
-        /// <summary>Packing density N, 1/m3. NaN when the library gives no value.</summary>
-        [JsonIgnore] public double PackingDensity => PhysicalProperties.PackingDensity.Value;
+        [JsonIgnore]
+        public double SpecificSurfaceArea =>
+            PhysicalProperties.SpecificSurfaceArea.Value;
 
-        /// <summary>True when Billet-Schultes data is flagged available and all six constants are present.</summary>
+        [JsonIgnore]
+        public double VoidFraction =>
+            PhysicalProperties.VoidFraction.Value;
+
+        [JsonIgnore]
+        public double PackingDensity =>
+            PhysicalProperties.PackingDensity.Value;
+
         [JsonIgnore]
         public bool HasCompleteBilletSchultesData =>
             BilletSchultes.Available && BilletSchultes.Constants.IsComplete;
 
-        /// <summary>True when predictive models are flagged available and at least one model file is listed.</summary>
-        [JsonIgnore]
-        public bool HasPredictiveModels => PredictiveModel.Available && PredictiveModel.Properties.Any();
+        public bool HasPredictiveModel(string property) =>
+            _predictiveModels.ContainsKey(property);
 
-        /// <summary>True when predictive models are available and one is listed for <paramref name="property"/>.</summary>
-        public bool HasPredictiveModel(string property) => PredictiveModel.HasModel(property);
+        /// <summary>
+        /// Loads this packing's predictive models.
+        /// Called by PackingManager only.
+        /// </summary>
+        internal void LoadPredictiveModels(string libraryDirectory)
+        {
+            UnloadPredictiveModels();
+
+            if (!PredictiveModel.Available)
+                return;
+
+            try
+            {
+                foreach (string property in PredictiveModel.Properties)
+                {
+                    if (!PredictiveModel.TryGetModelFile(
+                        property, out string? relativePath))
+                        continue;
+
+                    if (string.IsNullOrWhiteSpace(relativePath))
+                        continue;
+
+                    string modelPath = Path.GetFullPath(
+                        Path.Combine(libraryDirectory, relativePath));
+
+                    if (!File.Exists(modelPath))
+                        throw new FileNotFoundException(
+                            $"Model for {property} not found.",
+                            modelPath);
+
+                    _predictiveModels.Add(
+                        property,
+                        new PredictiveModel(modelPath));
+                }
+            }
+            catch
+            {
+                UnloadPredictiveModels();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Retrieves the loaded model for a particular predicted property.
+        /// </summary>
+        public bool TryGetPredictiveModel(
+            string property,
+            out PredictiveModel? model)
+        {
+            return _predictiveModels.TryGetValue(property, out model);
+        }
+
+        /// <summary>
+        /// Disposes all predictive models belonging to this packing.
+        /// </summary>
+        internal void UnloadPredictiveModels()
+        {
+            foreach (var model in _predictiveModels.Values)
+                model.Dispose();
+
+            _predictiveModels.Clear();
+        }
+
+        public double Predict(
+            string property,
+            double input,
+            double reL,
+            double xFlood)
+        {
+
+            if (!PredictiveModels.TryGetValue(
+                property, out PredictiveModel? model))
+            {
+                throw new InvalidOperationException(
+                    $"No predictive model available for '{property}'.");
+            }
+
+            return model.Predict(input, reL, xFlood);
+        }
 
         public override string ToString() => $"{Id} ({Name})";
     }
+
 
     public sealed class PackingIdentity
     {
@@ -194,8 +295,6 @@ namespace PackingLibrary
     /// }
     /// </code>
     /// A single <see cref="Available"/> flag says whether any of them may be used.
-    /// The older single-file form (<c>"file": "..."</c>) is still read and is stored under
-    /// <see cref="LegacyModelKey"/>.
     /// </summary>
     public sealed class PredictiveModelInfo
     {
@@ -203,7 +302,6 @@ namespace PackingLibrary
         public const string LegacyModelKey = "default";
 
         private Dictionary<string, string> _models = NewModelDictionary();
-        private string? _legacyFile;
 
         /// <summary>True when the packing's predictive models may be used.</summary>
         [JsonPropertyName("available")]
@@ -220,25 +318,9 @@ namespace PackingLibrary
             set
             {
                 _models = value is null ? NewModelDictionary() : new Dictionary<string, string>(value, StringComparer.OrdinalIgnoreCase);
-                AddLegacyFile();
             }
         }
 
-        /// <summary>
-        /// Legacy single model file. Read only for backward compatibility; it is added to
-        /// <see cref="Models"/> under <see cref="LegacyModelKey"/> unless that key already exists.
-        /// </summary>
-        [JsonPropertyName("file")]
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? File
-        {
-            get => null;
-            set
-            {
-                _legacyFile = value;
-                AddLegacyFile();
-            }
-        }
 
         /// <summary>Properties that have a model file listed (regardless of <see cref="Available"/>).</summary>
         [JsonIgnore]
@@ -265,13 +347,64 @@ namespace PackingLibrary
             return false;
         }
 
-        private void AddLegacyFile()
-        {
-            if (!string.IsNullOrWhiteSpace(_legacyFile) && !_models.ContainsKey(LegacyModelKey))
-                _models[LegacyModelKey] = _legacyFile!;
-        }
-
         private static Dictionary<string, string> NewModelDictionary() =>
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    }
+
+
+    public sealed class PredictiveModel : IDisposable
+    {
+        private readonly InferenceSession session;
+
+        public PredictiveModel(string modelPath)
+        {
+            session = new InferenceSession(modelPath);
+        }
+
+        public double Predict(
+            double input,
+            double reL,
+            double xFlood)
+        {
+            // Construct input tensor.
+            var inputTensor = new DenseTensor<double>(
+                new[] { 1, 2 });
+
+            inputTensor[0, 0] = reL;
+            inputTensor[0, 1] = xFlood;
+
+            var inputs = new[]
+            {
+            NamedOnnxValue.CreateFromTensor("X", inputTensor)
+        };
+
+            string[] outputNames =
+            {
+            "log_correction",
+            "correction_factor",
+            "in_valid_range"
+        };
+
+            using var results = session.Run(inputs, outputNames);
+
+            double correctionFactor = results
+                .First(x => x.Name == "correction_factor")
+                .AsTensor<double>()[0, 0];
+
+            bool inValidRange = results
+                .First(x => x.Name == "in_valid_range")
+                .AsTensor<bool>()[0, 0];
+
+            // Outside the training range, use Level 1.
+            if (!inValidRange)
+                return input;
+
+            return input * correctionFactor;
+        }
+
+        public void Dispose()
+        {
+            session.Dispose();
+        }
     }
 }

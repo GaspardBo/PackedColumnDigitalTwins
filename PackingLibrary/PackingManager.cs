@@ -64,7 +64,7 @@ namespace PackingLibrary
     /// they are recorded in <see cref="Warnings"/> and that packing is skipped.
     /// A missing or unreadable library.json throws.
     /// </summary>
-    public sealed class PackingManager
+    public sealed class PackingManager: IDisposable
     {
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions()
         {
@@ -109,6 +109,20 @@ namespace PackingLibrary
 
         /// <summary>All successfully loaded packings, in library order.</summary>
         public IReadOnlyList<Packing> Packings => _packings;
+        
+        // reference to selected packing
+        private Packing? _activePacking;
+
+        public Packing? ActivePacking
+        {
+            get
+            {
+                lock (_sync)
+                    return _activePacking;
+            }
+        }
+        private readonly object _sync = new object();
+        private bool _disposed;
 
         public int Count => _packings.Count;
 
@@ -318,6 +332,83 @@ namespace PackingLibrary
                 _warnings.Add($"{p.Id}: {property} unit is '{quantity.Unit}', expected '{expected}'.");
         }
 
+        /// <summary>
+        /// Activates one packing's predictive models.
+        /// Any previously active packing's models are unloaded first.
+        /// </summary>
+        public Packing ActivatePacking(string packingId)
+        {
+            if (string.IsNullOrWhiteSpace(packingId))
+                throw new ArgumentException("A packing ID is required.", nameof(packingId));
+
+            lock (_sync)
+            {
+                ThrowIfDisposed();
+
+                // Avoid reloading if this packing is already active.
+                if (_activePacking != null &&
+                    string.Equals(_activePacking.Id, packingId,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    return _activePacking;
+                }
+
+                // Only one packing's models should be loaded at a time.
+                _activePacking?.UnloadPredictiveModels();
+                _activePacking = null;
+
+                var packing = GetPacking(packingId)
+                    ?? throw new KeyNotFoundException(
+                        $"Packing '{packingId}' was not found.");
+
+                try
+                {
+                    packing.LoadPredictiveModels(LibraryDirectory);
+                    _activePacking = packing;
+
+                    return packing;
+                }
+                catch
+                {
+                    // Ensure partially loaded models are released.
+                    packing.UnloadPredictiveModels();
+                    throw;
+                }
+            }
+        }
+
+        /// <summary>Unloads the active packing's predictive models.</summary>
+        public void DeactivatePacking()
+        {
+            lock (_sync)
+            {
+                ThrowIfDisposed();
+
+                _activePacking?.UnloadPredictiveModels();
+                _activePacking = null;
+            }
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed)
+                throw new ObjectDisposedException(nameof(PackingManager));
+        }
+
+        public void Dispose()
+        {
+            lock (_sync)
+            {
+                if (_disposed)
+                    return;
+
+                _activePacking?.UnloadPredictiveModels();
+                _activePacking = null;
+
+                _disposed = true;
+            }
+        }
+
         // ---- Lookups -----------------------------------------------------------------
 
         public bool TryGetPacking(string id, out Packing? packing)
@@ -390,8 +481,24 @@ namespace PackingLibrary
             return paths;
         }
 
-        private string ResolveModelPath(string relativeFile) =>
-            Path.GetFullPath(Path.Combine(LibraryDirectory, relativeFile));
+        private string ResolveModelPath(string relativeFile)
+        {
+            if (string.IsNullOrWhiteSpace(relativeFile))
+                throw new ArgumentException("Model file path is empty.");
+
+            if (Path.IsPathRooted(relativeFile))
+                throw new InvalidDataException(
+                    $"Model path must be relative: '{relativeFile}'.");
+
+            string fullPath = Path.GetFullPath(
+                Path.Combine(LibraryDirectory, relativeFile));
+
+            if (!IsInside(LibraryDirectory, fullPath))
+                throw new InvalidDataException(
+                    $"Model path is outside the library directory: '{relativeFile}'.");
+
+            return fullPath;
+        }
 
         // Helper to find relative path
         private static string GetRelativePath(string relativeTo, string path)
@@ -409,6 +516,30 @@ namespace PackingLibrary
 
             return Uri.UnescapeDataString(
                 relativeUri.ToString().Replace('/', Path.DirectorySeparatorChar));
+        }
+
+        // Model prediction
+        public double Predict(
+            string property,
+            double input,
+            double reL,
+            double xFlood)
+        {
+            if (string.IsNullOrWhiteSpace(property))
+                throw new ArgumentException(
+                    "A property name is required.", nameof(property));
+
+            lock (_sync)
+            {
+                ThrowIfDisposed();
+
+                if (_activePacking == null)
+                    throw new InvalidOperationException(
+                        "No packing is currently active.");
+
+                return _activePacking.Predict(
+                    property, input, reL, xFlood);
+            }
         }
     }
 }

@@ -1,6 +1,5 @@
 using PackingLibrary;
 using System;
-using System.Drawing.Text;
 using System.Text;
 
 namespace PackedColumn
@@ -22,6 +21,10 @@ namespace PackedColumn
 
     public class PackedColumnModel
     {
+        private Packing _packing = null;
+        public bool PredictiveModelling { get; set; }
+
+
         public BilletSchultesModel BilletSchultes { get; private set; }
 
         public void SetColumnSpecs(double columnDiameter, double packingHeight)
@@ -36,6 +39,7 @@ namespace PackedColumn
 
         public void SetPacking(Packing packing)
         {
+            _packing = packing;
             var m = BilletSchultes;
             var c = packing.BilletSchultes.Constants;
             m.SpecificSurfaceArea = packing.SpecificSurfaceArea;
@@ -91,26 +95,51 @@ namespace PackedColumn
             BilletSchultes = new BilletSchultesModel();
         }
 
+
         public void Calculate()
         {
-            if (BilletSchultes == null)
-            {
-                throw new InvalidOperationException("BilletSchultes model is not initialized.");
-            }
-
             var b = BilletSchultes;
 
-            // Perform calculations using the Billet & Schultes model
+            if (b == null)
+                throw new InvalidOperationException(
+                    "BilletSchultes model is not initialized.");
+
+            // 1. Calculate hydraulics
             b.CalculateHydraulics();
 
-            if(_massTransfer && !b.IsFlooded)
+            if (!b.IsFlooded)
             {
-                b.CalculateMassTransferCoefficients();
-                b.CalculateHTU(_L, _V);
-                b.CalculateSeparationPerformance(_L, _V);
+                // 2. Predictive hydraulic corrections
+                if (PredictiveModelling)
+                {
+                    ApplyHydraulicCorrections(
+                        b,
+                        b.ReynoldsNumberLiquid.Value,
+                        b.FloodingPercentage.Value / 100.0);
+                }
+
+                if (_massTransfer)
+                {
+                    // 3. Calculate mass-transfer coefficients
+                    // Uses corrected liquid holdup
+                    b.CalculateMassTransferCoefficients();
+
+                    // 4. Correct kLa and kGa
+                    if (PredictiveModelling)
+                    {
+                        ApplyMassTransferCorrections(
+                            b,
+                            b.ReynoldsNumberLiquid.Value,
+                            b.FloodingPercentage.Value / 100.0);
+                    }
+
+                    // 5. Calculate separation performance
+                    b.CalculateHTU(_L, _V);
+                    b.CalculateSeparationPerformance(_L, _V);
+                }
             }
 
-
+            // 6. Populate results
             Results = new ColumnResults
             {
                 Calculated = true,
@@ -132,10 +161,85 @@ namespace PackedColumn
                 GasSuperficialVelocity = b.GasSuperficialVelocity ?? double.NaN,
                 LiquidSuperficialVelocity = b.LiquidSuperficialVelocity ?? double.NaN,
                 GasVolumetricMTC = b.GasVolumetricMassTransferCoefficient ?? double.NaN,
-                LiquidVolumetricMTC = b.LiquidVolumetricMassTransferCoefficient ?? double.NaN,
+                LiquidVolumetricMTC = b.LiquidVolumetricMassTransferCoefficient ?? double.NaN
             };
 
             _hasBeenCalculated = true;
+        }
+
+
+        private void ApplyHydraulicCorrections(
+            BilletSchultesModel b,
+            double Re_L,
+            double x_flood)
+        {
+            if (_packing.HasPredictiveModel("dp"))
+            {
+                double correctedDp = _packing.Predict(
+                    "dp",
+                    b.PressureDrop ?? double.NaN,
+                    Re_L,
+                    x_flood);
+
+                if (!double.IsInfinity(correctedDp) && correctedDp >= 0)
+                {
+                    b.PressureDrop = correctedDp;
+
+                    if (b.PackingHeight > 0)
+                        b.PressureDropPerHeight =
+                            correctedDp / b.PackingHeight.Value;
+                }
+            }
+
+            if (_packing.HasPredictiveModel("holdup"))
+            {
+                double correctedHoldup = _packing.Predict(
+                    "holdup",
+                    b.LiquidHoldup ?? double.NaN,
+                    Re_L,
+                    x_flood);
+
+                if (!double.IsInfinity(correctedHoldup) &&
+                    correctedHoldup > 0 &&
+                    correctedHoldup < b.VoidFraction)
+                {
+                    b.LiquidHoldup = correctedHoldup;
+                }
+            }
+        }
+
+        private void ApplyMassTransferCorrections(
+            BilletSchultesModel b,
+            double Re_L,
+            double x_flood)
+        {
+            if (_packing.HasPredictiveModel("kLa"))
+            {
+                double correctedkLa = _packing.Predict(
+                    "kLa",
+                    b.LiquidVolumetricMassTransferCoefficient.Value,
+                    Re_L,
+                    x_flood);
+
+                if (!double.IsInfinity(correctedkLa) && correctedkLa > 0)
+                {
+                    b.LiquidVolumetricMassTransferCoefficient = correctedkLa;
+                }
+            }
+
+            if (_packing.HasPredictiveModel("kGa"))
+            {
+                double correctedkGa = _packing.Predict(
+                    "kGa",
+                    b.GasVolumetricMassTransferCoefficient.Value,
+                    Re_L,
+                    x_flood);
+
+                if (!double.IsInfinity(correctedkGa) && correctedkGa > 0)
+                {
+                    b.GasVolumetricMassTransferCoefficient = correctedkGa;
+                }
+            }
         }
 
         public override string ToString()
@@ -497,16 +601,28 @@ namespace PackedColumn
 
         public void CalculateHTU(double L, double V)
         {
-            double aph = Req(EffectiveInterfacialArea, nameof(EffectiveInterfacialArea));
+            double kLa = Req(
+                LiquidVolumetricMassTransferCoefficient,
+                nameof(LiquidVolumetricMassTransferCoefficient));
+
+            double kGa = Req(
+                GasVolumetricMassTransferCoefficient,
+                nameof(GasVolumetricMassTransferCoefficient));
+
             double m = Req(EquilibriumSlope, nameof(EquilibriumSlope));
 
-            HTUGas = _uV / (GasMassTransferCoefficient.Value * aph);
-            HTULiquid = _uL / (LiquidMassTransferCoefficient.Value * aph);
-            StrippingFactor = m * V / L;                          // lambda
-            HTUOverallGas = HTUGas + StrippingFactor.Value * HTULiquid;
-            NTUGas = Req(PackingHeight, nameof(PackingHeight)) / HTUOverallGas.Value;
+            HTUGas = _uV / kGa;
+            HTULiquid = _uL / kLa;
+
+            StrippingFactor = m * V / L;
+
+            HTUOverallGas = HTUGas + StrippingFactor * HTULiquid;
+
+            NTUGas = Req(PackingHeight, nameof(PackingHeight))
+                     / HTUOverallGas.Value;
         }
 
+        // NEED TO MOVE BALANCE TO AFTER PREDICTIVE MODEL
         public void CalculateSeparationPerformance(double L, double V)
         {
             double lam = StrippingFactor.Value, ntu = NTUGas.Value, m = EquilibriumSlope.Value;

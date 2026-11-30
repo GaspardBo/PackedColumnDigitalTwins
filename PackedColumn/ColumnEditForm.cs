@@ -23,18 +23,54 @@ namespace PackedColumn
 
         public IList<EditField> Fields { get { return _fields; } }
 
-        private readonly PackingManager _manager;
+        private PackingManager _manager;
+        private string _loadedLibraryPath;
         private ComboBox _familyBox, _typeBox;
+        private CheckBox _predictiveBox;
+        private bool _predictiveWanted;   // the user's choice, kept even while the box is greyed out
+        public bool PredictiveModelling { get; private set; }
+
+        private TextBox _libraryPathBox;
+        private TextBox _soluteNameBox;
+
+        public string LibraryPath { get; private set; }
+        public string SoluteName { get; private set; }
+
+        public PackingManager Manager { get { return _manager; } }
+
         private DataGridView _infoGrid;
 
         // The packing chosen by the user (null if none selected)
         public Packing SelectedPacking { get; private set; }
 
-        public ColumnEditForm(string title, List<EditField> fields, string report,
-                      PackingManager manager, string family, string packingName)
+        public ColumnEditForm(
+            string title,
+            List<EditField> fields,
+            string report,
+            PackingManager manager,
+            string family,
+            string packingName,
+            bool predictiveModelling,
+            string libraryPath,
+            string soluteName)
         {
             _fields = fields;
             _manager = manager;
+            _loadedLibraryPath = null;
+
+            if (!string.IsNullOrWhiteSpace(libraryPath))
+            {
+                try
+                {
+                    _loadedLibraryPath = System.IO.Path.GetFullPath(libraryPath);
+                }
+                catch
+                {
+                    // Leave null so the user can correct the path in the editor.
+                }
+            }
+
+            _predictiveWanted = predictiveModelling;
             Text = title;
             Size = new Size(560, 480);
             StartPosition = FormStartPosition.CenterScreen;
@@ -74,8 +110,102 @@ namespace PackedColumn
                 _boxes[f] = tb;
                 grid.Controls.Add(tb);
             }
+
             var pageParams = new TabPage("Parameters");
             pageParams.Controls.Add(grid);
+
+            // ---- Packing library path ----
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            grid.Controls.Add(new Label
+            {
+                Text = "Packing library JSON file",
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(3, 8, 3, 8)
+            });
+
+            var libraryPanel = new Panel
+            {
+                Dock = DockStyle.Fill,
+                Height = 28
+            };
+
+            _libraryPathBox = new TextBox
+            {
+                Text = libraryPath ?? "",
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right
+            };
+
+            var browseButton = new Button
+            {
+                Text = "Browse...",
+                Dock = DockStyle.Right,
+                Width = 80
+            };
+
+            browseButton.Click += (s, e) =>
+            {
+                using (var dialog = new OpenFileDialog())
+                {
+                    dialog.Title = "Select packing library";
+                    dialog.Filter = "JSON files (*.json)|*.json|All files (*.*)|*.*";
+                    dialog.CheckFileExists = true;
+                    dialog.Multiselect = false;
+
+                    string currentDir = System.IO.Path.GetDirectoryName(
+                        _libraryPathBox.Text);
+
+                    if (System.IO.Directory.Exists(currentDir))
+                        dialog.InitialDirectory = currentDir;
+
+                    if (dialog.ShowDialog(this) == DialogResult.OK)
+                    {
+                        _libraryPathBox.Text = dialog.FileName;
+                        ReloadLibrary(dialog.FileName);
+                    }
+                }
+            };
+
+            var reloadButton = new Button
+            {
+                Text = "Reload",
+                Dock = DockStyle.Right,
+                Width = 65
+            };
+
+            reloadButton.Click += (s, e) =>
+            {
+                ReloadLibrary(_libraryPathBox.Text);
+            };
+
+            libraryPanel.Controls.Add(_libraryPathBox);
+            libraryPanel.Controls.Add(reloadButton);
+            libraryPanel.Controls.Add(browseButton);
+
+            grid.Controls.Add(libraryPanel);
+
+
+            // ---- Solute name ----
+            grid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+            grid.Controls.Add(new Label
+            {
+                Text = "Solute component name",
+                AutoSize = true,
+                Anchor = AnchorStyles.Left,
+                Margin = new Padding(3, 8, 3, 8)
+            });
+
+            _soluteNameBox = new TextBox
+            {
+                Text = soluteName ?? "",
+                Dock = DockStyle.Fill,
+                Anchor = AnchorStyles.Left | AnchorStyles.Right
+            };
+
+            grid.Controls.Add(_soluteNameBox);
 
             // ---- Packing tab ----
             var pagePacking = new TabPage("Packing");
@@ -83,25 +213,30 @@ namespace PackedColumn
             {
                 Dock = DockStyle.Fill,
                 ColumnCount = 2,
-                RowCount = 3,
+                RowCount = 4,
                 Padding = new Padding(10)
             };
             pl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
             pl.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65));
             pl.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pl.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            pl.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pl.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             _familyBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Anchor = AnchorStyles.Left | AnchorStyles.Right };
             _typeBox = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Anchor = AnchorStyles.Left | AnchorStyles.Right };
+            _predictiveBox = new CheckBox { Text = "Predictive modelling", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 8) };
 
             _typeBox.FormattingEnabled = true;
-            // items are Packing objects; show their name
+            // packing object names
             _typeBox.Format += (s, e) =>
             {
                 var p = e.ListItem as Packing;
-                if (p != null) e.Value = p.Identity.Name;   // adjust if your property differs
+                if (p != null) e.Value = p.Identity.Name;   
             };
+
+            // predictive box handler
+            _predictiveBox.CheckedChanged += (s, e) => { if (_predictiveBox.Enabled) _predictiveWanted = _predictiveBox.Checked; };
 
             _infoGrid = new DataGridView
             {
@@ -120,11 +255,13 @@ namespace PackedColumn
             pl.Controls.Add(_familyBox, 1, 0);
             pl.Controls.Add(new Label { Text = "Packing type", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 8) }, 0, 1);
             pl.Controls.Add(_typeBox, 1, 1);
-            pl.Controls.Add(_infoGrid, 0, 2);
+            pl.Controls.Add(_predictiveBox, 0, 2);
+            pl.SetColumnSpan(_predictiveBox, 2);
+            pl.Controls.Add(_infoGrid, 0, 3);
             pl.SetColumnSpan(_infoGrid, 2);
             pagePacking.Controls.Add(pl);
 
-            // events first, then initial selection (so the handlers fill everything in)
+            // assign event handlers
             _familyBox.SelectedIndexChanged += (s, e) => FillTypes(null);
             _typeBox.SelectedIndexChanged += (s, e) => ShowPackingInfo();
 
@@ -197,6 +334,11 @@ namespace PackedColumn
         {
             _infoGrid.Rows.Clear();
             var p = _typeBox.SelectedItem as Packing;
+
+            bool available = p?.PredictiveModel?.Available == true;
+            _predictiveBox.Enabled = available;                    // set Enabled first, so the handler ignores the next line when greyed out
+            _predictiveBox.Checked = available && _predictiveWanted;
+
             if (p == null) return;
 
             var rows = new List<KeyValuePair<string, string>>();
@@ -270,12 +412,169 @@ namespace PackedColumn
                 if (msg != null) allValid = false; else parsed[f] = v;
             }
 
-            if (!allValid) return;   // stay open so the user can fix the highlighted fields
+            // Validate packing library path
+            string path = _libraryPathBox.Text.Trim();
 
-            foreach (var kv in parsed) kv.Key.Value = kv.Value;
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                _err.SetError(_libraryPathBox, "Please specify a packing library path.");
+                return;
+            }
+
+            string fullPath;
+
+            try
+            {
+                fullPath = System.IO.Path.GetFullPath(path);
+            }
+            catch (Exception ex)
+            {
+                _err.SetError(_libraryPathBox, "Invalid library path: " + ex.Message);
+                return;
+            }
+
+            _err.SetError(_libraryPathBox, "");
+
+            if (!string.Equals(
+                fullPath,
+                _loadedLibraryPath,
+                StringComparison.OrdinalIgnoreCase))
+            {
+                ReloadLibrary(path);
+
+                if (!string.Equals(
+                    fullPath,
+                    _loadedLibraryPath,
+                    StringComparison.OrdinalIgnoreCase))
+                    return;
+            }
+
+            // Validate solute name
+            string solute = _soluteNameBox.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(solute))
+            {
+                _err.SetError(_soluteNameBox, "Please specify a solute component.");
+                allValid = false;
+            }
+            else
+            {
+                _err.SetError(_soluteNameBox, "");
+            }
+
+            if (!allValid) return;
+
+            // Apply numerical values
+            foreach (var kv in parsed)
+                kv.Key.Value = kv.Value;
+
+            // Apply string values
+            LibraryPath = path;
+            SoluteName = solute;
+
             SelectedPacking = _typeBox.SelectedItem as Packing;
+            PredictiveModelling = _predictiveBox.Enabled && _predictiveBox.Checked;
+
+            if (_typeBox.SelectedItem == null)
+            {
+                MessageBox.Show(
+                    this,
+                    "Please select a packing type.",
+                    "Packing selection",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+
+                return;
+            }
+
             DialogResult = DialogResult.OK;
             Close();
+        }
+
+        private void ReloadLibrary(string path)
+        {
+            path = (path ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                MessageBox.Show(
+                    this,
+                    "Please specify a packing library path.",
+                    "Packing library",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            if (!System.IO.File.Exists(path))
+            {
+                MessageBox.Show(
+                    this,
+                    "The specified library file does not exist.",
+                    "Packing library",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                // Remember current selection
+                string oldFamily = _familyBox.SelectedItem as string;
+                string oldPacking = (_typeBox.SelectedItem as Packing)?.Identity.Name;
+
+                // Load the new library
+                PackingManager newManager = PackingManager.Load(path);
+
+                // Replace the manager only after successful loading
+                _manager = newManager;
+                _loadedLibraryPath = System.IO.Path.GetFullPath(path);
+
+                // Refresh families
+                _familyBox.BeginUpdate();
+                try
+                {
+                    _familyBox.Items.Clear();
+
+                    foreach (string family in _manager.GetFamilies())
+                        _familyBox.Items.Add(family);
+                }
+                finally
+                {
+                    _familyBox.EndUpdate();
+                }
+
+                // Restore the previous family if it exists
+                int familyIndex = oldFamily == null
+                    ? -1
+                    : _familyBox.FindStringExact(oldFamily);
+
+                if (familyIndex < 0 && _familyBox.Items.Count > 0)
+                    familyIndex = 0;
+
+                _familyBox.SelectedIndex = familyIndex;
+
+                // Restore the previous packing if possible
+                if (familyIndex >= 0)
+                    FillTypes(oldPacking);
+
+                MessageBox.Show(
+                    this,
+                    "Packing library successfully loaded.\n\n" +
+                    "Families: " + _familyBox.Items.Count,
+                    "Packing library",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    this,
+                    "Could not load packing library:\n\n" + ex.Message,
+                    "Packing library error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
         }
     }
 }

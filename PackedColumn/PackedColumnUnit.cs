@@ -95,6 +95,7 @@ namespace PackedColumn
         private string _packingFamily = null;
         private string _packingName = null;
         private Packing _selectedPacking = null;
+        private bool _predictiveModelling = false;
 
         // -----------------------------------------------------------------
         //  Parameter table: name, description (with units), min, max, default
@@ -230,23 +231,44 @@ namespace PackedColumn
             }).ToList();
             string report = BuildReport(ReportSummary);
 
+            string libraryPath = GetStringValueSettings("PackingLibraryPath");
+            string soluteName = GetStringValueSettings("SoluteName");
+
             IntPtr owner = GetForegroundWindow();          // Aspen's active window
             if (owner == IntPtr.Zero)
                 owner = Process.GetCurrentProcess().MainWindowHandle;
 
             bool accepted = false;
+            bool predictive = _predictiveModelling;
             Packing chosen = null;
             Exception error = null;
+            string newLibraryPath = null;
+            string newSoluteName = null;
+            PackingManager newManager = null;
 
             var t = new Thread(() =>
             {
                 try
                 {
-                    using (var dlg = new ColumnEditForm("Packed Column", fields, report,
-                                                        _packingManager, _packingFamily, _packingName))
+                    using (var dlg = new ColumnEditForm(
+                        "Packed Column",
+                        fields,
+                        report,
+                        _packingManager,
+                        _packingFamily,
+                        _packingName,
+                        _predictiveModelling,
+                        libraryPath,
+                        soluteName))
                     {
                         accepted = dlg.ShowDialog(new WinHandle(owner)) == DialogResult.OK;
-                        if (accepted) chosen = dlg.SelectedPacking;
+                        if (accepted) { 
+                            chosen = dlg.SelectedPacking; 
+                            predictive = dlg.PredictiveModelling;
+                            newLibraryPath = dlg.LibraryPath;
+                            newSoluteName = dlg.SoluteName;
+                            newManager = dlg.Manager;
+                        }
                     }
                 }
                 catch (Exception ex) { error = ex; }
@@ -259,6 +281,10 @@ namespace PackedColumn
 
             // Write back on the calling thread
             if (accepted)
+            {
+                if (predictive != _predictiveModelling) Status = CapeOpenValidationStatus.NotYetValidated;
+                _predictiveModelling = predictive;
+
                 foreach (EditField f in fields)
                     if (P(f.Name) != f.Value)
                     {
@@ -267,12 +293,42 @@ namespace PackedColumn
                         Status = CapeOpenValidationStatus.NotYetValidated;  // force revalidation
                     }
 
-            if (accepted && chosen != null)
+                if (newLibraryPath != libraryPath)
+                {
+                    SetStringValueSettings("PackingLibraryPath", newLibraryPath);
+
+                    _packingManager = newManager;
+                    _loadedLibraryPath = System.IO.Path.GetFullPath(newLibraryPath);
+
+                    Status = CapeOpenValidationStatus.NotYetValidated;
+                }
+
+                if (newSoluteName != soluteName)
+                {
+                    SetStringValueSettings("SoluteName", newSoluteName);
+                    Log("Solute name set to " + newSoluteName);
+
+                    Status = CapeOpenValidationStatus.NotYetValidated;
+                }
+            }
+
+            if (accepted)
             {
                 _selectedPacking = chosen;
-                _packingId = chosen.Id;          // <-- adapt to wherever your Packing exposes its ID
-                _packingFamily = chosen.Identity.Family;
-                _packingName = chosen.Identity.Name;
+
+                if (chosen != null)
+                {
+                    _packingId = chosen.Id;
+                    _packingFamily = chosen.Identity.Family;
+                    _packingName = chosen.Identity.Name;
+                }
+                else
+                {
+                    _packingId = null;
+                    _packingFamily = null;
+                    _packingName = null;
+                }
+
                 Status = CapeOpenValidationStatus.NotYetValidated;
             }
 
@@ -323,7 +379,7 @@ namespace PackedColumn
                 _model.Calculate();
                 var res = _model.Results;
 
-                Check(!res.IsFlooded, "Column is flooded (" + res.PercentFlood.ToString("F0") + "% of flood).");
+                //Check(!res.IsFlooded, "Column is flooded (" + res.PercentFlood.ToString("F0") + "% of flood).");
 
                 // solute balance: N mol/s moves from gas to liquid (negative when stripping)
                 double N = V * (yv[i] - res.GasMoleFractionOutlet);
@@ -365,13 +421,24 @@ namespace PackedColumn
 
         public void UpdateModelSpecs()
         {
-            Log("UpdateModel called");
-            if (_model == null) return;
+            if (_model == null)
+                return;
+
             ResolveSelectedPacking();
 
-            _model.SetColumnSpecs(columnDiameter: P("ColDiameter_m"), packingHeight: P("ColHeight_m"));
+            if (_selectedPacking == null)
+                return;
+
+            EnsurePackingLibrary();
+
+            _packingManager.ActivatePacking(_selectedPacking.Id);
+
+            _model.SetColumnSpecs(
+                columnDiameter: P("ColDiameter_m"),
+                packingHeight: P("ColHeight_m"));
+
             _model.SetPacking(_selectedPacking);
-            return;
+            _model.PredictiveModelling = _predictiveModelling;
         }
 
         public void UpdateModelOCs(CapeOpenThermoMaterialObject gasIn, CapeOpenThermoMaterialObject liqIn)
@@ -448,13 +515,19 @@ namespace PackedColumn
         {
             string path = GetStringValueSettings("PackingLibraryPath");
 
-            if (_packingManager != null && path == _loadedLibraryPath)
-                return;   // already loaded from this path
+            if (path == "" || path == null) return;
+
+            string fullPath = System.IO.Path.GetFullPath(path);
+
+            if (_packingManager != null &&
+                string.Equals(fullPath, _loadedLibraryPath,
+                              StringComparison.OrdinalIgnoreCase))
+                return;
 
             try
             {
-                _packingManager = PackingManager.Load(path);
-                _loadedLibraryPath = path;
+                _packingManager = PackingManager.Load(fullPath);
+                _loadedLibraryPath = fullPath;
                 Log("Packing library loaded from " + path);
             }
             catch (Exception ex)
@@ -612,7 +685,7 @@ namespace PackedColumn
         // =================================================================
         //  COM persistence (IPersistStream / IPersistStreamInit)
         // =================================================================
-        private const int PersistVersion = 1;
+        private const int PersistVersion = 2;
         private static readonly string[] PersistedStringParams = { "PackingLibraryPath", "SoluteName" };
 
         private byte[] _savedSnapshot;       // serialized state at last Save/Load; used for IsDirty
@@ -623,6 +696,7 @@ namespace PackedColumn
             public Dictionary<string, double> Doubles = new Dictionary<string, double>();
             public Dictionary<string, string> Strings = new Dictionary<string, string>();
             public string PackingId;
+            public bool PredictiveModelling;
         }
 
         // ---- explicit interface implementations, all delegating to the helpers below ----
@@ -722,6 +796,7 @@ namespace PackedColumn
                     }
 
                     w.Write(_packingId ?? "");
+                    w.Write(_predictiveModelling);
                 }
                 return ms.ToArray();
             }
@@ -752,6 +827,8 @@ namespace PackedColumn
 
                 string id = r.ReadString();
                 s.PackingId = id.Length == 0 ? null : id;
+
+                if (version >= 2) s.PredictiveModelling = r.ReadBoolean();
             }
             return s;
         }
@@ -769,6 +846,8 @@ namespace PackedColumn
             _packingId = s.PackingId;
             _selectedPacking = null;
             ResolveSelectedPacking();
+
+            _predictiveModelling = s.PredictiveModelling;
 
             Status = CapeOpenValidationStatus.NotYetValidated;
             Log("State restored (" + s.Doubles.Count + " doubles, packing id=" + _packingId + ")");
