@@ -284,6 +284,8 @@ namespace PackedColumn
             string libraryPath = GetStringValueSettings("PackingLibraryPath");
             string soluteName = GetStringValueSettings("SoluteName");
 
+            string[] availableSolutes = getComponents(new CapeOpenThermoMaterialObject[] {GetMaterialObject("GasIn"), GetMaterialObject("LiquidIn")});
+
             IntPtr owner = GetForegroundWindow();          // Aspen's active window
             if (owner == IntPtr.Zero)
                 owner = Process.GetCurrentProcess().MainWindowHandle;
@@ -309,7 +311,8 @@ namespace PackedColumn
                         _packingName,
                         _predictiveModelling,
                         libraryPath,
-                        soluteName))
+                        soluteName,
+                        availableSolutes))
                     {
                         accepted = dlg.ShowDialog(new WinHandle(owner)) == DialogResult.OK;
                         if (accepted) { 
@@ -838,6 +841,25 @@ namespace PackedColumn
             double total = First(mat.GetProp("totalFlow", "Overall", null, null, "mass"), "totalFlow");
             double frac = First(mat.GetProp("phaseFraction", phase, null, null, "mass"), "phaseFraction (" + phase + ")");
             return total * frac;
+        }
+
+        private string[] getComponents(CapeOpenThermoMaterialObject[] mats)
+        {
+            try
+            {
+                string[] componentNames = new string[0];
+                foreach (CapeOpenThermoMaterialObject mat in mats)
+                {
+                    string[] names = mat.Ids;
+                    componentNames = componentNames.Concat(names).Distinct().ToArray();
+                }
+                return componentNames;
+            }
+            catch (Exception ex)
+            {
+                Log("Could not read component list: " + ex.Message);
+                return new string[0];
+            }
         }
 
         //

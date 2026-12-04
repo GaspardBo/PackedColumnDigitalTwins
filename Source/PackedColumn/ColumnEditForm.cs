@@ -33,7 +33,8 @@ namespace PackedColumn
         // ---- controls ----
         private TabControl _tabs;
         private TabPage _pageParams, _pagePacking;
-        private TextBox _libraryPathBox, _soluteNameBox, _sourceBox;
+        private TextBox _libraryPathBox, _sourceBox;
+        private ComboBox _soluteBox;
         private ComboBox _familyBox, _typeBox;
         private CheckBox _predictiveBox;
         private DataGridView _infoGrid;
@@ -55,7 +56,8 @@ namespace PackedColumn
             string packingName,
             bool predictiveModelling,
             string libraryPath,
-            string soluteName)
+            string soluteName,
+            string[] availableSolutes)
         {
             _fields = fields;
             _manager = manager;
@@ -73,7 +75,7 @@ namespace PackedColumn
             TopMost = true;   // the PME gives us no parent window, so avoid hiding behind it
 
             _tabs = new TabControl { Dock = DockStyle.Fill };
-            _pageParams = BuildParametersPage(libraryPath, soluteName);
+            _pageParams = BuildParametersPage(libraryPath, soluteName, availableSolutes);
             _pagePacking = BuildPackingPage();
             _tabs.TabPages.Add(_pageParams);
             _tabs.TabPages.Add(_pagePacking);
@@ -98,7 +100,7 @@ namespace PackedColumn
         //  UI construction
         // =====================================================================
 
-        private TabPage BuildParametersPage(string libraryPath, string soluteName)
+        private TabPage BuildParametersPage(string libraryPath, string soluteName, string[] availableSolutes)
         {
             var grid = NewFormGrid(50, 50);
             grid.AutoScroll = true;
@@ -113,12 +115,42 @@ namespace PackedColumn
             _libraryPathBox = new TextBox { Text = libraryPath ?? "" };
             AddRow(grid, "Packing library JSON file", BuildLibraryPicker());
 
-            _soluteNameBox = new TextBox { Text = soluteName ?? "" };
-            AddRow(grid, "Solute component name", _soluteNameBox);
+            _soluteBox = BuildSoluteBox(soluteName, availableSolutes);
+            AddRow(grid, "Solute component name", _soluteBox);
+
+            // Filler row: soaks up the leftover height so the AutoSize rows above stay compact.
+            grid.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            grid.RowCount = grid.RowStyles.Count;
 
             var page = NewTabPage("Parameters");
             page.Controls.Add(grid);
             return page;
+        }
+
+        // Dropdown of the components found on the inlet streams. If none are known
+        // (ports not connected yet) it stays editable so a name can still be typed.
+        private static ComboBox BuildSoluteBox(string current, string[] available)
+        {
+            bool haveList = available != null && available.Length > 0;
+
+            var box = new ComboBox
+            {
+                DropDownStyle = haveList ? ComboBoxStyle.DropDownList : ComboBoxStyle.DropDown
+            };
+
+            if (haveList)
+            {
+                box.Items.AddRange(available);
+
+                // exact match, because the unit looks the solute up with Array.IndexOf
+                int idx = Array.IndexOf(available, (current ?? "").Trim());
+                box.SelectedIndex = idx;   // -1 if the saved name is not available -> user must choose
+            }
+            else
+            {
+                box.Text = current ?? "";
+            }
+            return box;
         }
 
         // Text box + Browse + Reload on one row.
@@ -550,7 +582,7 @@ namespace PackedColumn
                 kv.Key.Value = kv.Value;
 
             LibraryPath = _libraryPathBox.Text.Trim();
-            SoluteName = _soluteNameBox.Text.Trim();
+            SoluteName = _soluteBox.Text.Trim();
             SelectedPacking = _typeBox.SelectedItem as Packing;
             PredictiveModelling = _predictiveBox.Enabled && _predictiveBox.Checked;
 
@@ -613,8 +645,8 @@ namespace PackedColumn
 
         private bool ValidateSolute()
         {
-            bool ok = _soluteNameBox.Text.Trim().Length > 0;
-            _err.SetError(_soluteNameBox, ok ? "" : "Please specify a solute component.");
+            bool ok = _soluteBox.Text.Trim().Length > 0;
+            _err.SetError(_soluteBox, ok ? "" : "Please select a solute component.");
             return ok;
         }
 
