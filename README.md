@@ -3,7 +3,12 @@
 ## Description (WIP)
 CAPE-OPEN Unit Operation for building Digital Twins of Packed Columns using Neural Nets and manufacturer data.
 
-## Requirements, Build & Installation
+## Easy Install Instructions
+- Download and extract [PackedColumnTwin.zip](https://drive.google.com/file/d/1HTmqG14nb17VUVNDGrZJmXGaV9Tjj4du/view?usp=sharing).
+- Run "install.bat" as administrator (Right click -> "Run as administrator").
+- Verify installation by checking available CAPE-OPEN unit operations in your PME, or using CORK if COCO is installed.
+
+## Developer: Requirements, Build & Installation
 
 ### 1. Requirements
 
@@ -13,15 +18,12 @@ The following software and components are required to build and use the Packed C
 
 - **Microsoft Visual Studio** – with the .NET desktop development workload installed.
 - **.NET Framework 4.8** – the target framework of the Visual Studio project.
-- **MOSE CAPE-OPEN .NET Toolkit** – required for implementing the CAPE-OPEN interfaces and unit operation functionality.
-- **PackingLibrary** – the packing manager class library used to load and query the packing data. It must target .NET Framework 4.x or .NET Standard 2.0, and the same platform as the unit operation.
 - **Windows** – required for COM registration and execution within a compatible Process Modelling Environment (PME).
 
 #### Runtime requirements
 
 - A CAPE-OPEN-compliant Process Modelling Environment (PME).
 - The .NET Framework 4.8 runtime.
-- The MOSE Toolkit and `PackingLibrary` dependencies, shipped in the same folder as the unit operation DLL.
 - Matching process architecture (x86 or x64) between the unit operation and the PME.
 - Administrator rights for installing and uninstalling (COM registration).
 
@@ -40,6 +42,7 @@ Solution\
     install.bat
     uninstall.bat
   PackingLibrary\           the packing manager class library
+  ...
 ```
 
 The file paths inside the packing JSON files are relative, so the directory structure of `Packings` must be preserved exactly when it is copied to the output.
