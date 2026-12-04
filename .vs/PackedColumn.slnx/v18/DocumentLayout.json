@@ -1,0 +1,109 @@
+{
+  "Version": 1,
+  "WorkspaceRootPath": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\",
+  "Documents": [
+    {
+      "AbsoluteMoniker": "D:0:0:{00000000-0000-0000-0000-000000000000}|\u003CSolution\u003E|PackedColumn||{04B8AB82-A572-4FEF-95CE-5222444B6B64}|"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D30437DE-24D0-4075-8DBC-FC2EC4040EF1}|PackingLibrary\\PackingLibrary.csproj|C:\\Users\\bouch\\source\\repos\\PackedColumn\\packinglibrary\\packing.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{D30437DE-24D0-4075-8DBC-FC2EC4040EF1}|PackingLibrary\\PackingLibrary.csproj|solutionrelative:packinglibrary\\packing.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0F859AFC-FA72-4875-BEAE-2AA0FB32A22B}|PackedColumn\\PackedColumn.csproj|c:\\users\\bouch\\source\\repos\\packedcolumn\\packedcolumn\\uninstall.bat||{3B902123-F8A7-4915-9F01-361F908088D0}",
+      "RelativeMoniker": "D:0:0:{0F859AFC-FA72-4875-BEAE-2AA0FB32A22B}|PackedColumn\\PackedColumn.csproj|solutionrelative:packedcolumn\\uninstall.bat||{3B902123-F8A7-4915-9F01-361F908088D0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0F859AFC-FA72-4875-BEAE-2AA0FB32A22B}|PackedColumn\\PackedColumn.csproj|c:\\users\\bouch\\source\\repos\\packedcolumn\\packedcolumn\\install.bat||{3B902123-F8A7-4915-9F01-361F908088D0}",
+      "RelativeMoniker": "D:0:0:{0F859AFC-FA72-4875-BEAE-2AA0FB32A22B}|PackedColumn\\PackedColumn.csproj|solutionrelative:packedcolumn\\install.bat||{3B902123-F8A7-4915-9F01-361F908088D0}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{D30437DE-24D0-4075-8DBC-FC2EC4040EF1}|PackingLibrary\\PackingLibrary.csproj|C:\\Users\\bouch\\source\\repos\\PackedColumn\\packinglibrary\\packingmanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{D30437DE-24D0-4075-8DBC-FC2EC4040EF1}|PackingLibrary\\PackingLibrary.csproj|solutionrelative:packinglibrary\\packingmanager.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{0F859AFC-FA72-4875-BEAE-2AA0FB32A22B}|PackedColumn\\PackedColumn.csproj|c:\\users\\bouch\\source\\repos\\packedcolumn\\packedcolumn\\||{B270807C-D8C6-49EB-8EBE-8E8D566637A1}|1e78f8db-6c07-4d61-a18f-7514010abd56"
+    }
+  ],
+  "DocumentGroupContainers": [
+    {
+      "Orientation": 0,
+      "VerticalTabListWidth": 256,
+      "DocumentGroups": [
+        {
+          "DockedWidth": 200,
+          "SelectedChildIndex": 3,
+          "Children": [
+            {
+              "$type": "Bookmark",
+              "Name": "ST:0:0:{1c4feeaa-4718-4aa9-859d-94ce25d182ba}"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "uninstall.bat",
+              "DocumentMoniker": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackedColumn\\uninstall.bat",
+              "RelativeDocumentMoniker": "PackedColumn\\uninstall.bat",
+              "ToolTip": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackedColumn\\uninstall.bat",
+              "RelativeToolTip": "PackedColumn\\uninstall.bat",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA0AAAAFAAAAAAAAAA==",
+              "Icon": "00000000-0000-0000-0000-000000000000.000000|iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAH/SURBVEhLY6Ap\u002BP//P5Q1hAFjZXnpfaBfFKB8KgPGB0zUMNzbNwArDTIb6IOS/43NbVAB6oL62ioGoA/wg99//jLsOnKGYcfBU0D2H6go8QCnBd9\u002B/GS4dvsBw817jxh\u002BfP/B8OPHD4Y7958wHD19keHrt\u002B9QVYQBTgsuXr/DcOfhU4Y7Dx6DXf4HiC/fuM3w6OkLhrOXrkNVEQY4LdBSUWBgYmQAGvyXwdPBgsHT0RJsCQjraqhAVREGOC0AZcLvwKD5CzQQxAZhkOHMQB3//v\u002BDqiIMcFpw9eZdqIt/M6zbtpdh7ZY9YMu\u002Bff/OcPz0BagqwgCnBQbaagxS4sIMOhrKYEv\u002B/P3NoKGqxKClpsxgb2UKVUUY4LSAm4uTwd7ShEFTRQkYLEwMLEBspKfFYGVqyDBt/mKG9v4pUJX4AQuUxgnY2FgZ4sL8wez123YCg\u002Bccw\u002BfPnxn\u002B/P7FkF1czuDsYMsQ5OsDlscGcPoAG2BnZ2f49OkTQ0tVKUN7XRXDx48fGf7/xR/hJFnw99dvht\u002B/fgJT1D8w/v3zJzgh4AMkWfDv/18GVmZmhrySCobsghIGNhZmhi\u002BfP0FlsQOSLPD38mCYMaGbQVpSgkFGWoJh8fw5DMmJCVBZ7IAkC2Cgu62Zoa\u002BzA8rDD4DFdTGwwmGkUYXz/wGUMQpwAQYGAH2yzOcQ/PnSAAAAAElFTkSuQmCC",
+              "WhenOpened": "2026-12-04T16:26:17.219Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "install.bat",
+              "DocumentMoniker": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackedColumn\\install.bat",
+              "RelativeDocumentMoniker": "PackedColumn\\install.bat",
+              "ToolTip": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackedColumn\\install.bat",
+              "RelativeToolTip": "PackedColumn\\install.bat",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAA0AAAAFAAAAAAAAAA==",
+              "Icon": "00000000-0000-0000-0000-000000000000.000000|iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAH/SURBVEhLY6Ap\u002BP//P5Q1hAFjZXnpfaBfFKB8KgPGB0zUMNzbNwArDTIb6IOS/43NbVAB6oL62ioGoA/wg99//jLsOnKGYcfBU0D2H6go8QCnBd9\u002B/GS4dvsBw817jxh\u002BfP/B8OPHD4Y7958wHD19keHrt\u002B9QVYQBTgsuXr/DcOfhU4Y7Dx6DXf4HiC/fuM3w6OkLhrOXrkNVEQY4LdBSUWBgYmQAGvyXwdPBgsHT0RJsCQjraqhAVREGOC0AZcLvwKD5CzQQxAZhkOHMQB3//v\u002BDqiIMcFpw9eZdqIt/M6zbtpdh7ZY9YMu\u002Bff/OcPz0BagqwgCnBQbaagxS4sIMOhrKYEv\u002B/P3NoKGqxKClpsxgb2UKVUUY4LSAm4uTwd7ShEFTRQkYLEwMLEBspKfFYGVqyDBt/mKG9v4pUJX4AQuUxgnY2FgZ4sL8wez123YCg\u002Bccw\u002BfPnxn\u002B/P7FkF1czuDsYMsQ5OsDlscGcPoAG2BnZ2f49OkTQ0tVKUN7XRXDx48fGf7/xR/hJFnw99dvht\u002B/fgJT1D8w/v3zJzgh4AMkWfDv/18GVmZmhrySCobsghIGNhZmhi\u002BfP0FlsQOSLPD38mCYMaGbQVpSgkFGWoJh8fw5DMmJCVBZ7IAkC2Cgu62Zoa\u002BzA8rDD4DFdTGwwmGkUYXz/wGUMQpwAQYGAH2yzOcQ/PnSAAAAAElFTkSuQmCC",
+              "WhenOpened": "2026-12-04T16:25:41.182Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 0,
+              "Title": "PackedColumn",
+              "DocumentMoniker": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackedColumn\\PackedColumn.csproj",
+              "RelativeDocumentMoniker": "PackedColumn\\PackedColumn.csproj",
+              "ToolTip": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackedColumn\\PackedColumn.csproj",
+              "RelativeToolTip": "PackedColumn\\PackedColumn.csproj",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.001001|",
+              "WhenOpened": "2026-12-04T16:23:11.86Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "Packing.cs",
+              "DocumentMoniker": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackingLibrary\\Packing.cs",
+              "RelativeDocumentMoniker": "PackingLibrary\\Packing.cs",
+              "ToolTip": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackingLibrary\\Packing.cs",
+              "RelativeToolTip": "PackingLibrary\\Packing.cs",
+              "ViewState": "AgIAAOoAAAAAAAAAAAAWwPEAAAAhAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-26T01:39:03.496Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "PackingManager.cs",
+              "DocumentMoniker": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackingLibrary\\PackingManager.cs",
+              "RelativeDocumentMoniker": "PackingLibrary\\PackingManager.cs",
+              "ToolTip": "C:\\Users\\bouch\\source\\repos\\PackedColumn\\PackingLibrary\\PackingManager.cs",
+              "RelativeToolTip": "PackingLibrary\\PackingManager.cs",
+              "ViewState": "AgIAAOIBAAAAAAAAAAAYwOoBAAA7AAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-25T23:40:26.469Z"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

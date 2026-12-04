@@ -87,7 +87,7 @@
   </PropertyGroup>
   <PropertyGroup>
     <PreBuildEvent>if exist "$(TargetDir)Packings" rmdir /s /q "$(TargetDir)Packings"
-xcopy /e /i /y "$(ProjectDir)..\Packings" "$(TargetDir)Packings\"
+xcopy /e /i /y "$(ProjectDir)..\..\Packings" "$(TargetDir)Packings\"
 
 if "$(ConfigurationName)"=="Release" copy /y "$(ProjectDir)install.bat" "$(TargetDir)"
 if "$(ConfigurationName)"=="Release" copy /y "$(ProjectDir)uninstall.bat" "$(TargetDir)"</PreBuildEvent>
