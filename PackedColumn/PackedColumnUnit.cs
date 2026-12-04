@@ -68,7 +68,7 @@ namespace PackedColumn
         private readonly Guid _instanceId = Guid.NewGuid();
 
         // Logging settings
-        private const string LogPath = @"C:\tmp\PackedColumn.log";
+        private static readonly string LogPath = Path.Combine(Path.GetTempPath(), "PackedColumn.log");
         private const bool VerboseLog = true;
 
         // Last calculation summary, shown in the Edit dialog
@@ -85,8 +85,7 @@ namespace PackedColumn
         private static string ComputeDefaultLibraryPath()
         {
             string dllDir = System.IO.Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-            return System.IO.Path.GetFullPath(
-                System.IO.Path.Combine(dllDir, @"..\..\..\Packings\library.json"));
+            return System.IO.Path.Combine(dllDir, "Packings", "library.json");
         }
         private string _loadedLibraryPath = null;
 
@@ -127,15 +126,66 @@ namespace PackedColumn
         // Results are written back to these parameters after each calculation
         private static readonly ParamDef[] ResultParams =
         {
-            D("Result_NTU_Gas",       "Result: number of gas side transfer units", 0, 1e12, 0),
-            D("Results_NTU_Liquid",   "Result: number of liquid size transfer units", 0, 1e12, 0),
-            D("Result_YOut",          "Result: solute mole fraction in the gas outlet", 0, 1, 0),
-            D("Result_XOut",          "Result: solute mole fraction in the liquid outlet", 0, 1, 0),
-            D("Result_Holdup_m3",     "Result: holdup volume, m3", 0, 1e12, 0),
-            D("Result_VG_m/s",        "Result: Gas superficial velocity, m/s", 0, 1e12, 0),
-            D("Result_VL_m/s",        "Result: Liquid superficial velocity, m/s", 0, 1e12, 0),
-            D("Result_kG_1/s",        "Result: Gas volumetric mass transfer coefficient, 1/s", 0, 1e12, 0),
-            D("Result_kL_1/s",        "Result: Liquid volumetric mass transfer coefficient, 1/s", 0, 1e12, 0),
+            // --- calculation status (1 = yes, 0 = no) ---
+            D("Result_IsFlooded",            "Result: column flooded (1 = yes, 0 = no)", 0, 1, 0),
+            D("Result_PredictiveModelling",  "Result: predictive modelling used (1 = yes, 0 = no)", 0, 1, 0),
+
+            // --- hydraulic performance ---
+            D("Result_PressureDropPerHeight_Pa/m", "Result: pressure drop per packed height, Pa/m", 0, 1e12, 0),
+            D("Result_PressureDrop_Pa",      "Result: total pressure drop, Pa", 0, 1e12, 0),
+            D("Result_LiquidHoldup",         "Result: liquid holdup, m3/m3", 0, 1, 0),
+            D("Result_Holdup_m3",            "Result: holdup volume, m3", 0, 1e12, 0),
+            D("Result_LoadingVelocity_m/s",  "Result: gas loading velocity, m/s", 0, 1e12, 0),
+            D("Result_FloodingVelocity_m/s", "Result: gas flooding velocity, m/s", 0, 1e12, 0),
+            D("Result_PercentFlood",         "Result: percent of flood, %", 0, 1e12, 0),
+
+            // --- superficial velocities ---
+            D("Result_VG_m/s",               "Result: Gas superficial velocity, m/s", 0, 1e12, 0),
+            D("Result_VL_m/s",               "Result: Liquid superficial velocity, m/s", 0, 1e12, 0),
+
+            // --- mass flow rates ---
+            D("Result_GasMassFlowOut_kg/s",    "Result: gas outlet mass flow, kg/s", 0, 1e12, 0),
+            D("Result_LiquidMassFlowOut_kg/s", "Result: liquid outlet mass flow, kg/s", 0, 1e12, 0),
+
+            // --- inlet compositions ---
+            D("Result_YIn",                  "Result: solute mole fraction in the gas inlet", 0, 1, 0),
+            D("Result_XIn",                  "Result: solute mole fraction in the liquid inlet", 0, 1, 0),
+
+            // --- outlet compositions ---
+            D("Result_YOut",                 "Result: solute mole fraction in the gas outlet", 0, 1, 0),
+            D("Result_XOut",                 "Result: solute mole fraction in the liquid outlet", 0, 1, 0),
+
+            // --- equilibrium compositions ---
+            D("Result_YEq",                  "Result: gas equilibrium solute mole fraction", 0, 1, 0),
+            D("Result_XEq",                  "Result: liquid equilibrium solute mole fraction", 0, 1, 0),
+
+            // --- individual mass-transfer coefficients ---
+            D("Result_kG_m/s",               "Result: Gas side mass transfer coefficient, m/s", 0, 1e12, 0),
+            D("Result_kL_m/s",               "Result: Liquid side mass transfer coefficient, m/s", 0, 1e12, 0),
+
+            // --- volumetric mass-transfer coefficients ---
+            D("Result_kG_1/s",               "Result: Gas volumetric mass transfer coefficient, 1/s", 0, 1e12, 0),
+            D("Result_kL_1/s",               "Result: Liquid volumetric mass transfer coefficient, 1/s", 0, 1e12, 0),
+
+            // --- overall mass-transfer coefficients ---
+            D("Result_OverallKG_m/s",        "Result: Overall gas mass transfer coefficient, m/s", 0, 1e12, 0),
+            D("Result_OverallKL_m/s",        "Result: Overall liquid mass transfer coefficient, m/s", 0, 1e12, 0),
+
+            // --- heights of transfer units ---
+            D("Result_HTU_Gas_m",            "Result: overall gas height of a transfer unit, m", 0, 1e12, 0),
+            D("Result_HTU_Liquid_m",         "Result: overall liquid height of a transfer unit, m", 0, 1e12, 0),
+
+            // --- number of transfer units ---
+            D("Result_NTU_Gas",              "Result: number of gas side transfer units", 0, 1e12, 0),
+            D("Result_NTU_Liquid",           "Result: number of liquid side transfer units", 0, 1e12, 0),
+
+            // --- separation parameters ---
+            D("Result_StrippingFactor",      "Result: stripping factor", 0, 1e12, 0),
+
+            // --- dimensionless hydraulic parameters ---
+            D("Result_Re_Gas",               "Result: gas Reynolds number", 0, 1e12, 0),
+            D("Result_Re_Liquid",            "Result: liquid Reynolds number", 0, 1e12, 0),
+            D("Result_Fr_Liquid",            "Result: liquid Froude number", 0, 1e12, 0),
         };
 
 
@@ -229,7 +279,7 @@ namespace PackedColumn
                 Max = p.Max,
                 Value = P(p.Name)
             }).ToList();
-            string report = BuildReport(ReportSummary);
+            string report = BuildReport(ReportDetailed);
 
             string libraryPath = GetStringValueSettings("PackingLibraryPath");
             string soluteName = GetStringValueSettings("SoluteName");
@@ -348,6 +398,7 @@ namespace PackedColumn
             Log("OnCalculate called");
             try
             {
+                _warnings.Clear();          // start every calculation with a clean list
                 ResolveSelectedPacking();
                 Check(_selectedPacking != null, "No packing selected. Open Edit and choose one.");
                 EnsurePackingLibrary();
@@ -360,9 +411,15 @@ namespace PackedColumn
 
                 double V = gasIn.TotalFlow, L = liqIn.TotalFlow;      // mol/s
                 double T = GetDoubleValueSettings("Temperature_C") + 273.15;
+                double Tg = gasIn.Temperature, Tl = liqIn.Temperature;
                 double Pg = gasIn.Pressure, Pl = liqIn.Pressure;
                 double[] yv = gasIn.Fraction, xv = liqIn.Fraction;
                 Check(V > 0 && L > 0, "Gas and liquid inlet flows must be > 0.");
+                Check(yv != null && xv != null, "Inlet compositions are not available.");
+
+                // re-establish the phase state of the copies before reading phase properties
+                FlashAt(gasIn, T, Pg);
+                FlashAt(liqIn, T, Pl);
 
                 string solute = GetStringValueSettings("SoluteName");
                 int i = Array.IndexOf(gasIn.Ids, solute);
@@ -379,7 +436,7 @@ namespace PackedColumn
                 _model.Calculate();
                 var res = _model.Results;
 
-                //Check(!res.IsFlooded, "Column is flooded (" + res.PercentFlood.ToString("F0") + "% of flood).");
+                Check(!res.IsFlooded, "Column is flooded (" + res.PercentFlood.ToString("F0") + "% of flood).", true);
 
                 // solute balance: N mol/s moves from gas to liquid (negative when stripping)
                 double N = V * (yv[i] - res.GasMoleFractionOutlet);
@@ -388,21 +445,16 @@ namespace PackedColumn
                 double[] lFlow = xv.Select(x => x * L).ToArray();
                 gFlow[i] -= N;
                 lFlow[i] += N;
-                Check(gFlow[i] >= 0 && lFlow[i] >= 0, "Solute balance went negative, check m and the specification.");
+                Check(gFlow[i] >= 0 && lFlow[i] >= 0, "Solute balance went negative, check m and the specification.", res.IsFlooded);
 
                 double gTot = gFlow.Sum(), lTot = lFlow.Sum();
-                WriteOutlet(gasOut, Pg - res.PressureDrop, T, gTot, gFlow.Select(f => f / gTot).ToArray());
-                WriteOutlet(liqOut, Pl, T, lTot, lFlow.Select(f => f / lTot).ToArray());
+                if (!res.IsFlooded)
+                {
+                    WriteOutlet(gasOut, Pg - res.PressureDrop, T, gTot, gFlow.Select(f => f / gTot).ToArray());
+                    WriteOutlet(liqOut, Pl, T, lTot, lFlow.Select(f => f / lTot).ToArray());
+                }
 
-                Publish("Result_YOut", res.GasMoleFractionOutlet);
-                Publish("Result_XOut", res.LiquidMoleFractionOutlet);
-                Publish("Result_NTU_Gas", res.NTUGas);
-                Publish("Result_NTU_Liquid", res.NTULiquid);
-                Publish("Result_Holdup_m3", res.LiquidHoldup * Math.PI / 4 * P("ColDiameter_m") * P("ColDiameter_m") * P("ColHeight_m"));
-                Publish("Result_VG_m/s", res.GasSuperficialVelocity);
-                Publish("Result_VL_m/s", res.LiquidSuperficialVelocity);
-                Publish("Result_kG_1/s", res.GasVolumetricMTC);
-                Publish("Result_kL_1/s", res.LiquidVolumetricMTC);
+                PublishResults(res);
 
                 _lastSummary = BuildReport(ReportSummary);
                 Log("OnCalculate finished");
@@ -447,6 +499,8 @@ namespace PackedColumn
 
             ICapeThermoMaterialObject g = gasIn.ConnectedObject;
             ICapeThermoMaterialObject l = liqIn.ConnectedObject;
+            Check(g != null, "Gas inlet material object is not available.");
+            Check(l != null, "Liquid inlet material object is not available.");
 
             _model.SetOperatingConditions(
                 rhoL: PhaseProp(l, "density", "Liquid", "mass"),
@@ -464,14 +518,14 @@ namespace PackedColumn
         // Define the report types
         // TODO: add more report types if needed, such as a detailed report with the column profile, etc.
         private const string ReportSummary = "Summary";
+        private const string ReportDetailed = "Detailed";
         private string _selectedReport = ReportSummary;
 
         // ICapeUnitReport.reports : names of the available reports
         object ICapeUnitReport.reports
         {
-            get { Log("get_reports"); return new string[] { ReportSummary }; }
+            get { Log("get_reports"); return new string[] { ReportSummary, ReportDetailed }; }
         }
-
 
         // ICapeUnitReport.selectedReport
         string ICapeUnitReport.selectedReport
@@ -487,24 +541,166 @@ namespace PackedColumn
             message = BuildReport(_selectedReport);
         }
 
+        private const int ReportWidth = 64;
+        private const int LabelWidth = 36;
+        private const int ValueWidth = 12;
 
+        // Builds the "Summary" or "Detailed" report. Sections follow the order and grouping of ColumnResults.
         private string BuildReport(string which)
         {
-            var ci = System.Globalization.CultureInfo.InvariantCulture;
-            var res = _model.Results;
+            bool detailed = string.Equals(which, ReportDetailed, StringComparison.OrdinalIgnoreCase);
+            var res = _model == null ? null : _model.Results;
             var sb = new StringBuilder();
-            sb.AppendLine("PACKED COLUMN REPORT");
-            sb.AppendLine("====================");
-            if (!res.Calculated)
+
+            sb.AppendLine("PACKED COLUMN REPORT - " + (detailed ? "DETAILED" : "SUMMARY"));
+            sb.AppendLine(new string('=', ReportWidth));
+
+            if (res == null || !res.Calculated)
             {
                 sb.AppendLine("No successful calculation yet.");
+                AppendWarnings(sb);
                 return sb.ToString();
             }
 
-            sb.Append(_model.ToString());
+            if (res.IsFlooded)
+                AppendFloodWarning(sb);
+
+            AppendWarnings(sb);
+
+            if (detailed)
+            {
+                Section(sb, "Calculation status");
+                RowText(sb, "Column flooded", res.IsFlooded ? "YES" : "No");
+                RowText(sb, "Predictive modelling", res.PredictiveModelling ? "Yes" : "No");
+            }
+
+            Section(sb, "Hydraulic performance");
+            Row(sb, "Pressure drop per height", res.PressureDropPerHeight, "Pa/m");
+            Row(sb, "Pressure drop", res.PressureDrop, "Pa");
+            if (detailed)
+            {
+                Row(sb, "Liquid holdup", res.LiquidHoldup, "m3/m3");
+                Row(sb, "Loading gas velocity", res.LoadingVelocity, "m/s");
+                Row(sb, "Flooding gas velocity", res.FloodingVelocity, "m/s");
+                Row(sb, "Percent of flood", res.PercentFlood, "%");
+
+                Section(sb, "Superficial velocities");
+                Row(sb, "Gas velocity", res.GasVelocity, "m/s");
+                Row(sb, "Liquid velocity", res.LiquidVelocity, "m/s");
+                Row(sb, "Gas superficial velocity", res.GasSuperficialVelocity, "m/s");
+                Row(sb, "Liquid superficial velocity", res.LiquidSuperficialVelocity, "m/s");
+            }
+
+            Section(sb, "Mass flow rates");
+            Row(sb, "Gas mass flow out", res.GasMassFlowOut, "kg/s");
+            Row(sb, "Liquid mass flow out", res.LiquidMassFlowOut, "kg/s");
+
+            Section(sb, "Inlet compositions (solute mole fraction)");
+            Row(sb, "Gas inlet", res.GasMoleFractionInlet, "-");
+            Row(sb, "Liquid inlet", res.LiquidMoleFractionInlet, "-");
+
+            Section(sb, "Outlet compositions (solute mole fraction)");
+            Row(sb, "Gas outlet", res.GasMoleFractionOutlet, "-");
+            Row(sb, "Liquid outlet", res.LiquidMoleFractionOutlet, "-");
+
+            if (detailed)
+            {
+                Section(sb, "Equilibrium compositions (solute mole fraction)");
+                Row(sb, "Gas equilibrium", res.GasEquilibriumFraction, "-");
+                Row(sb, "Liquid equilibrium", res.LiquidEquilibriumFraction, "-");
+
+                Section(sb, "Individual mass-transfer coefficients");
+                Row(sb, "Gas side, kG", res.GasMTC, "m/s");
+                Row(sb, "Liquid side, kL", res.LiquidMTC, "m/s");
+
+                Section(sb, "Volumetric mass-transfer coefficients");
+                Row(sb, "Gas side, kGa", res.GasVolumetricMTC, "1/s");
+                Row(sb, "Liquid side, kLa", res.LiquidVolumetricMTC, "1/s");
+
+                Section(sb, "Overall mass-transfer coefficients");
+                Row(sb, "Overall gas, KG", res.OverallGasMTC, "m/s");
+                Row(sb, "Overall liquid, KL", res.OverallLiquidMTC, "m/s");
+
+                Section(sb, "Heights of transfer units");
+                Row(sb, "HTU overall gas", res.HTUGas, "m");
+                Row(sb, "HTU overall liquid", res.HTULiquid, "m");
+            }
+
+            Section(sb, "Number of transfer units");
+            Row(sb, "NTU gas", res.NTUGas, "-");
+            Row(sb, "NTU liquid", res.NTULiquid, "-");
+
+            if (detailed)
+            {
+                Section(sb, "Separation parameters");
+                Row(sb, "Stripping factor", res.StrippingFactor, "-");
+
+                Section(sb, "Dimensionless hydraulic parameters");
+                Row(sb, "Gas Reynolds number", res.GasReynoldsNumber, "-");
+                Row(sb, "Liquid Reynolds number", res.LiquidReynoldsNumber, "-");
+                Row(sb, "Liquid Froude number", res.LiquidFroudeNumber, "-");
+
+                Section(sb, "Predictive modelling");
+                string[] props = res.PredictiveModelProperties;
+                RowText(sb, "Predicted properties",
+                        props != null && props.Length > 0 ? string.Join(", ", props) : "none");
+            }
 
             return sb.ToString();
         }
+
+        // ---- report formatting helpers ----
+
+        private static void AppendFloodWarning(StringBuilder sb)
+        {
+            string stars = new string('*', ReportWidth);
+            string blank = "*" + new string(' ', ReportWidth - 2) + "*";
+
+            sb.AppendLine();
+            sb.AppendLine(stars);
+            sb.AppendLine(blank);
+            sb.AppendLine(CenteredBanner("WARNING: COLUMN IS FLOODED"));
+            sb.AppendLine(CenteredBanner("Treat the results below with caution."));
+            sb.AppendLine(blank);
+            sb.AppendLine(stars);
+        }
+        private void AppendWarnings(StringBuilder sb)
+        {
+            if (_warnings.Count == 0) return;
+
+            Section(sb, "Warnings");
+            foreach (string w in _warnings)
+                sb.AppendLine("  ! " + w);
+        }
+
+        private static string CenteredBanner(string text)
+        {
+            int inner = ReportWidth - 2;
+            int left = Math.Max(0, (inner - text.Length) / 2);
+            string line = new string(' ', left) + text;
+            return "*" + line.PadRight(inner) + "*";
+        }
+
+        private static void Section(StringBuilder sb, string title)
+        {
+            sb.AppendLine();
+            sb.AppendLine(title);
+            sb.AppendLine(new string('-', title.Length));
+        }
+
+        private static void Row(StringBuilder sb, string label, double value, string unit)
+        {
+            string text = double.IsNaN(value) || double.IsInfinity(value)
+                ? "n/a"
+                : value.ToString("G6", System.Globalization.CultureInfo.InvariantCulture);
+            sb.AppendLine("  " + label.PadRight(LabelWidth) + text.PadLeft(ValueWidth) + "  " + unit);
+        }
+
+        private static void RowText(StringBuilder sb, string label, string text)
+        {
+            sb.AppendLine("  " + label.PadRight(LabelWidth) + text.PadLeft(ValueWidth));
+        }
+
 
         // =================================================================
         //  Helper methods
@@ -516,6 +712,14 @@ namespace PackedColumn
             string path = GetStringValueSettings("PackingLibraryPath");
 
             if (path == "" || path == null) return;
+
+            // saved path may come from another machine; fall back to the library shipped with the DLL
+            if (!System.IO.File.Exists(path) && System.IO.File.Exists(_defaultLibraryPath))
+            {
+                Log("Library not found at " + path + ", using " + _defaultLibraryPath);
+                path = _defaultLibraryPath;
+                SetStringValueSettings("PackingLibraryPath", path);
+            }
 
             string fullPath = System.IO.Path.GetFullPath(path);
 
@@ -548,7 +752,12 @@ namespace PackedColumn
         }
 
         private static CapeOpenFlashType FlashTP { get { return CapeOpenFlashType.TP; } }
-
+        private static void FlashAt(CapeOpenThermoMaterialObject mat, double temperature, double pressure)
+        {
+            mat.Temperature = temperature;
+            mat.Pressure = pressure;
+            mat.CalculateEquilibrium(FlashTP);
+        }
         private static void WriteOutlet(CapeOpenThermoMaterialObject o, double pressure,
                                         double temperature, double flow, double[] fractions)
         {
@@ -559,26 +768,68 @@ namespace PackedColumn
             o.CalculateEquilibrium(FlashTP);
         }
 
-        private static void Check(bool ok, string message)
+        // warnings collected during the last calculation, shown in the reports
+        private readonly List<string> _warnings = new List<string>();
+
+        // warning = true : record the message in the reports' "Warnings" section and carry on
+        // warning = false: throw, as before
+        private void Check(bool ok, string message, bool warning = false)
         {
-            if (!ok) throw new InvalidOperationException(message);
+            if (ok) return;
+
+            if (!warning)
+                throw new InvalidOperationException(message);
+
+            if (!_warnings.Contains(message))
+            {
+                _warnings.Add(message);
+                Log("Warning: " + message);
+            }
         }
 
-        private CapeOpenThermoMaterialObject GetMaterialObject  (string portName, bool duplicate = true)
+        private CapeOpenThermoMaterialObject GetMaterialObject(string portName, bool duplicate = true)
         {
             var matPort = Ports.GetPortByName(portName) as MaterialPort;
             if (matPort == null)
                 throw new InvalidOperationException("Port " + portName + " was not found.");
+
             var matObject = matPort.ConnectedObject as CapeOpenThermoMaterialObject;
             if (matObject == null)
                 throw new InvalidOperationException("Port " + portName + " is not connected.");
-            return duplicate ? matObject.DuplicatedObject : matObject;
+
+            if (!duplicate) return matObject;
+
+            var copy = matObject.DuplicateMaterialObject();
+            if (copy == null || copy.ConnectedObject == null)
+            {
+                Log("Duplicate of port " + portName + " has no connected object");
+                throw new InvalidOperationException("Could not duplicate the material object on port " + portName + ".");
+            }
+            return copy;
         }
 
-        static double PhaseProp(ICapeThermoMaterialObject mat, string prop, string phase, string basis)
+        // Factor to convert the host's density (basis "mass") to kg/m3
+        private static readonly double HostDensityScale = DetectDensityScale();
+
+        private static double DetectDensityScale()
+        {
+            string host = Process.GetCurrentProcess().ProcessName;
+            Log("Host process: " + host);   // check this once in the log to see what Aspen's process is called
+            return host.StartsWith("apmain", StringComparison.OrdinalIgnoreCase) ? 1e-3 : 1.0;
+        }
+
+        double PhaseProp(ICapeThermoMaterialObject mat, string prop, string phase, string basis)
         {
             mat.CalcProp(new string[] { prop }, new string[] { phase }, "Mixture");
-            return First(mat.GetProp(prop, phase, null, "Mixture", basis), prop + " (" + phase + ")");
+            double v = First(mat.GetProp(prop, phase, null, "Mixture", basis), prop + " (" + phase + ")");
+
+            if (prop == "density" && basis == "mass")
+            {
+                v *= HostDensityScale;
+                Check(v > 0.01 && v < 25000,
+                      "Density (" + phase + ") = " + v + " kg/m3 is implausible; check the PME's units.");
+            }
+            return v;
         }
 
         static double PhaseMassFlow(ICapeThermoMaterialObject mat, string phase)
@@ -668,8 +919,67 @@ namespace PackedColumn
         // Writes a result to its corresponding parameter and logs it. Exceptions are caught and logged, but not rethrown, to avoid breaking the unit.
         private void Publish(string name, double value)
         {
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                Log("Skipped publishing " + name + " (not a finite number)");
+                return;
+            }
+
             try { SetDoubleValueSettings(name, value); }
             catch (Exception ex) { Log("Could not publish " + name + ": " + ex.Message); }
+        }
+
+
+        private void PublishResults(ColumnResults res)
+        {
+            // status
+            Publish("Result_IsFlooded", res.IsFlooded ? 1 : 0);
+            Publish("Result_PredictiveModelling", res.PredictiveModelling ? 1 : 0);
+
+            // hydraulic performance
+            Publish("Result_PressureDropPerHeight_Pa/m", res.PressureDropPerHeight);
+            Publish("Result_PressureDrop_Pa", res.PressureDrop);
+            Publish("Result_LiquidHoldup", res.LiquidHoldup);
+            Publish("Result_Holdup_m3", res.LiquidHoldup * Math.PI / 4 * P("ColDiameter_m") * P("ColDiameter_m") * P("ColHeight_m"));
+            Publish("Result_LoadingVelocity_m/s", res.LoadingVelocity);
+            Publish("Result_FloodingVelocity_m/s", res.FloodingVelocity);
+            Publish("Result_PercentFlood", res.PercentFlood);
+
+            // superficial velocities
+            Publish("Result_VG_m/s", res.GasSuperficialVelocity);
+            Publish("Result_VL_m/s", res.LiquidSuperficialVelocity);
+
+            // mass flow rates
+            Publish("Result_GasMassFlowOut_kg/s", res.GasMassFlowOut);
+            Publish("Result_LiquidMassFlowOut_kg/s", res.LiquidMassFlowOut);
+
+            // compositions
+            Publish("Result_YIn", res.GasMoleFractionInlet);
+            Publish("Result_XIn", res.LiquidMoleFractionInlet);
+            Publish("Result_YOut", res.GasMoleFractionOutlet);
+            Publish("Result_XOut", res.LiquidMoleFractionOutlet);
+            Publish("Result_YEq", res.GasEquilibriumFraction);
+            Publish("Result_XEq", res.LiquidEquilibriumFraction);
+
+            // mass-transfer coefficients
+            Publish("Result_kG_m/s", res.GasMTC);
+            Publish("Result_kL_m/s", res.LiquidMTC);
+            Publish("Result_kG_1/s", res.GasVolumetricMTC);
+            Publish("Result_kL_1/s", res.LiquidVolumetricMTC);
+            Publish("Result_OverallKG_m/s", res.OverallGasMTC);
+            Publish("Result_OverallKL_m/s", res.OverallLiquidMTC);
+
+            // transfer units
+            Publish("Result_HTU_Gas_m", res.HTUGas);
+            Publish("Result_HTU_Liquid_m", res.HTULiquid);
+            Publish("Result_NTU_Gas", res.NTUGas);
+            Publish("Result_NTU_Liquid", res.NTULiquid);
+
+            // separation and dimensionless parameters
+            Publish("Result_StrippingFactor", res.StrippingFactor);
+            Publish("Result_Re_Gas", res.GasReynoldsNumber);
+            Publish("Result_Re_Liquid", res.LiquidReynoldsNumber);
+            Publish("Result_Fr_Liquid", res.LiquidFroudeNumber);
         }
 
         private static void Log(string msg)

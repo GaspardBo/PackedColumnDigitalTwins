@@ -1,5 +1,6 @@
 using PackingLibrary;
 using System;
+using System.Linq;
 using System.Text;
 
 namespace PackedColumn
@@ -142,29 +143,78 @@ namespace PackedColumn
             // 6. Populate results
             Results = new ColumnResults
             {
+                // Calculation status
                 Calculated = true,
                 IsFlooded = b.IsFlooded,
+                PredictiveModelling = PredictiveModelling,
+
+                // Hydraulic performance
                 PressureDropPerHeight = b.PressureDropPerHeight ?? double.NaN,
                 PressureDrop = b.PressureDrop ?? double.NaN,
                 LiquidHoldup = b.LiquidHoldup ?? double.NaN,
                 LoadingVelocity = b.LoadingGasVelocity ?? double.NaN,
                 FloodingVelocity = b.FloodingGasVelocity ?? double.NaN,
                 PercentFlood = b.FloodingPercentage ?? double.NaN,
+
+                // Superficial velocities
                 GasVelocity = b.GasSuperficialVelocity ?? double.NaN,
                 LiquidVelocity = b.LiquidSuperficialVelocity ?? double.NaN,
-                GasMassFlowOut = b.GasMassFlowRate ?? double.NaN,
-                LiquidMassFlowOut = b.LiquidMassFlowRate ?? double.NaN,
-                GasMoleFractionOutlet = b.GasMoleFractionOutlet ?? double.NaN,
-                LiquidMoleFractionOutlet = b.LiquidMoleFractionOutlet ?? double.NaN,
-                NTUGas = b.NTUGas ?? double.NaN,
-                NTULiquid = b.NTULiquid ?? double.NaN,
                 GasSuperficialVelocity = b.GasSuperficialVelocity ?? double.NaN,
                 LiquidSuperficialVelocity = b.LiquidSuperficialVelocity ?? double.NaN,
+
+                // Mass flow rates
+                GasMassFlowOut = b.GasMassFlowRate ?? double.NaN,
+                LiquidMassFlowOut = b.LiquidMassFlowRate ?? double.NaN,
+
+                // Inlet compositions
+                GasMoleFractionInlet = b.GasMoleFractionInlet ?? double.NaN,
+                LiquidMoleFractionInlet = b.LiquidMoleFractionInlet ?? double.NaN,
+
+                // Outlet compositions
+                GasMoleFractionOutlet = b.GasMoleFractionOutlet ?? double.NaN,
+                LiquidMoleFractionOutlet = b.LiquidMoleFractionOutlet ?? double.NaN,
+
+                // Equilibrium compositions
+                GasEquilibriumFraction = b.GasEquilibriumMoleFraction ?? double.NaN,
+                LiquidEquilibriumFraction = b.LiquidEquilibriumMoleFraction ?? double.NaN,
+
+                // Individual mass-transfer coefficients
+                GasMTC = b.GasMassTransferCoefficient ?? double.NaN,
+                LiquidMTC = b.LiquidMassTransferCoefficient ?? double.NaN,
+
+                // Volumetric mass-transfer coefficients
                 GasVolumetricMTC = b.GasVolumetricMassTransferCoefficient ?? double.NaN,
-                LiquidVolumetricMTC = b.LiquidVolumetricMassTransferCoefficient ?? double.NaN
+                LiquidVolumetricMTC = b.LiquidVolumetricMassTransferCoefficient ?? double.NaN,
+
+                // Overall mass-transfer coefficients
+                OverallGasMTC = b.OverallGasMassTransferCoefficient ?? double.NaN,
+                OverallLiquidMTC = b.OverallLiquidMassTransferCoefficient ?? double.NaN,
+
+                // Heights of transfer units
+                HTUGas = b.HTUOverallGas ?? double.NaN,
+                HTULiquid = b.HTUOverallLiquid ?? double.NaN,
+
+                // Number of transfer units
+                NTUGas = b.NTUGas ?? double.NaN,
+                NTULiquid = b.NTULiquid ?? double.NaN,
+
+                // Separation parameters
+                StrippingFactor = b.StrippingFactor ?? double.NaN,
+
+                // Dimensionless hydraulic parameters
+                GasReynoldsNumber = b.ReynoldsNumberGas ?? double.NaN,
+                LiquidReynoldsNumber = b.ReynoldsNumberLiquid ?? double.NaN,
+                LiquidFroudeNumber = b.FroudeNumberLiquid ?? double.NaN,
+
+                // Predictive modelling
+                PredictiveModelProperties = _packing != null && PredictiveModelling
+                    ? new[] { "dp", "holdup", "kLa", "kGa" }
+                        .Where(p => _packing.HasPredictiveModel(p))
+                        .ToArray()
+                    : Array.Empty<string>()
             };
 
-            _hasBeenCalculated = true;
+        _hasBeenCalculated = true;
         }
 
 
@@ -417,7 +467,9 @@ namespace PackedColumn
         // 8. ADDITIONAL MODEL CALCULATIONS
         // ============================================================
 
-        public double? OverallMassTransferCoefficient { get; set; } // K_O
+        public double? OverallGasMassTransferCoefficient { get; set; } // K_Ga [1/s]
+        public double? OverallLiquidMassTransferCoefficient { get; set; } // K_La [1/2]
+
 
         public double? MassTransferEfficiency { get; set; }
 
@@ -611,18 +663,28 @@ namespace PackedColumn
 
             double m = Req(EquilibriumSlope, nameof(EquilibriumSlope));
 
+            double H = Req(
+                PackingHeight,
+                nameof(PackingHeight));
+
             HTUGas = _uV / kGa;
             HTULiquid = _uL / kLa;
 
             StrippingFactor = m * V / L;
 
-            HTUOverallGas = HTUGas + StrippingFactor * HTULiquid;
+            // Overall gas-side volumetric mass transfer coefficient
+            OverallGasMassTransferCoefficient = (kGa * kLa) / (kLa + m * kGa);
+            // Overall liquid-side volumetric mass transfer coefficient
+            OverallLiquidMassTransferCoefficient = (kLa * kGa * m) / (kLa + m * kGa);
 
-            NTUGas = Req(PackingHeight, nameof(PackingHeight))
-                     / HTUOverallGas.Value;
+            HTUOverallGas = _uV / OverallGasMassTransferCoefficient;
+
+            HTUOverallLiquid = _uL / OverallLiquidMassTransferCoefficient;
+
+            NTUGas = H / HTUOverallGas.Value;
+            NTULiquid = H / HTUOverallLiquid.Value;
         }
 
-        // NEED TO MOVE BALANCE TO AFTER PREDICTIVE MODEL
         public void CalculateSeparationPerformance(double L, double V)
         {
             double lam = StrippingFactor.Value, ntu = NTUGas.Value, m = EquilibriumSlope.Value;
@@ -654,6 +716,7 @@ namespace PackedColumn
     {
         public bool Calculated;
         public bool IsFlooded;
+        public bool PredictiveModelling;
         public double PressureDropPerHeight;   // Pa/m
         public double PressureDrop;            // Pa
         public double LiquidHoldup;            // -
@@ -664,11 +727,24 @@ namespace PackedColumn
         public double LiquidVelocity;          // m/s
         public double GasMassFlowOut;          // kg/s
         public double LiquidMassFlowOut;       // kg/s
+        public double GasMoleFractionInlet;   // mol/mol
+        public double LiquidMoleFractionInlet;// mol/mol
         public double GasMoleFractionOutlet;   // mol/mol
         public double LiquidMoleFractionOutlet;// mol/mol
+        public double GasEquilibriumFraction;  // mol/mol
+        public double LiquidEquilibriumFraction; // mol/mol
+        public double HTUGas, HTULiquid; // m
         public double NTUGas, NTULiquid; // -
+        public double GasMTC, LiquidMTC; // m/s
         public double GasVolumetricMTC, LiquidVolumetricMTC; // 1/s
+        public double OverallGasMTC, OverallLiquidMTC; // 1/s
         public double GasSuperficialVelocity, LiquidSuperficialVelocity; // m/s
+        public double StrippingFactor; // -
+        public double GasReynoldsNumber; // -
+        public double LiquidReynoldsNumber; // -
+        public double LiquidFroudeNumber; // -
+        public string[] PredictiveModelProperties;
+
     }
 
     public enum Phase { Gas, Liquid }

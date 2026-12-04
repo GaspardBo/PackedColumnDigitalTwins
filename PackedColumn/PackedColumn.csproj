@@ -77,10 +77,19 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="app.config" />
+    <None Include="install.bat" />
     <None Include="packages.config" />
+    <None Include="uninstall.bat" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
     <PostBuildEvent>"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\RegAsm.exe" "$(TargetPath)" /codebase /tlb</PostBuildEvent>
+  </PropertyGroup>
+  <PropertyGroup>
+    <PreBuildEvent>if exist "$(TargetDir)Packings" rmdir /s /q "$(TargetDir)Packings"
+xcopy /e /i /y "$(ProjectDir)..\Packings" "$(TargetDir)Packings\"
+
+if "$(ConfigurationName)"=="Release" copy /y "$(ProjectDir)install.bat" "$(TargetDir)"
+if "$(ConfigurationName)"=="Release" copy /y "$(ProjectDir)uninstall.bat" "$(TargetDir)"</PreBuildEvent>
   </PropertyGroup>
 </Project>

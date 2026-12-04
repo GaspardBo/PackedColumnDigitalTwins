@@ -33,7 +33,7 @@ namespace PackedColumn
         // ---- controls ----
         private TabControl _tabs;
         private TabPage _pageParams, _pagePacking;
-        private TextBox _libraryPathBox, _soluteNameBox;
+        private TextBox _libraryPathBox, _soluteNameBox, _sourceBox;
         private ComboBox _familyBox, _typeBox;
         private CheckBox _predictiveBox;
         private DataGridView _infoGrid;
@@ -211,6 +211,27 @@ namespace PackedColumn
             layout.Controls.Add(_infoGrid, 0, layout.RowStyles.Count - 1);
             layout.SetColumnSpan(_infoGrid, 2);
 
+            // Billet-Schultes source (read-only), fixed height at the bottom
+            _sourceBox = new TextBox
+            {
+                Multiline = true,
+                ReadOnly = true,
+                WordWrap = true,
+                ScrollBars = ScrollBars.Vertical,
+                Height = 60
+            };
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            int sourceRow = layout.RowStyles.Count - 1;
+            layout.Controls.Add(new Label
+            {
+                Text = "Billet-Schultes source",
+                AutoSize = true,
+                Anchor = AnchorStyles.Left | AnchorStyles.Top,
+                Margin = LabelMargin
+            }, 0, sourceRow);
+            _sourceBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            layout.Controls.Add(_sourceBox, 1, sourceRow);
+
             var page = NewTabPage("Packing");
             page.Controls.Add(layout);
             return page;
@@ -367,6 +388,8 @@ namespace PackedColumn
             bool available = p?.PredictiveModel?.Available == true;
             _predictiveBox.Enabled = available;
             _predictiveBox.Checked = available && _predictiveWanted;
+
+            _sourceBox.Text = (p?.BilletSchultes?.Source ?? "").Replace("\r\n", "\n").Replace("\n", "\r\n");
 
             if (p == null) return;
 
